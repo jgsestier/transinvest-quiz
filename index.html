@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Quiz Onboarding — Transinvest Construction Ltd</title>
+<meta name="description" content="Quiz d'onboarding interactif pour les nouveaux collaborateurs de Transinvest Construction Ltd, filiale du groupe Colas à Maurice." />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏗️</text></svg>" />
+<script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.9/babel.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body,#root{height:100%;width:100%}
+body{background:#0a1628;overflow-x:hidden}
+
+@keyframes flicker{0%,100%{opacity:1}50%{opacity:.97}}
+@keyframes slideInRight{from{transform:translateX(60px);opacity:0}to{transform:translateX(0);opacity:1}}
+@keyframes slideOutLeft{from{transform:translateX(0);opacity:1}to{transform:translateX(-60px);opacity:0}}
+@keyframes popIn{0%{transform:scale(.8);opacity:0}60%{transform:scale(1.05)}100%{transform:scale(1);opacity:1}}
+@keyframes floatUp{0%{opacity:1;transform:translateY(0) scale(1)}100%{opacity:0;transform:translateY(-80px) scale(.5)}}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(232,162,39,.4)}50%{box-shadow:0 0 20px 4px rgba(232,162,39,.2)}}
+@keyframes barGrow{from{width:0}to{width:var(--bar-w)}}
+@keyframes countUp{from{opacity:0;transform:scale(.5)}to{opacity:1;transform:scale(1)}}
+@keyframes scanline{0%{top:-10%}100%{top:110%}}
+
+.scanlines{position:relative}
+.scanlines::after{content:'';position:absolute;top:0;left:0;right:0;bottom:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,20,40,.05) 2px,rgba(0,20,40,.05) 4px);pointer-events:none;z-index:1}
+.scanlines::before{content:'';position:absolute;width:100%;height:10%;top:-10%;background:linear-gradient(to bottom,transparent,rgba(0,180,216,.03),transparent);animation:scanline 4s linear infinite;pointer-events:none;z-index:1}
+
+.btn-retro{position:relative;padding:14px 28px;font-family:'Courier New',monospace;font-weight:bold;font-size:14px;letter-spacing:2px;text-transform:uppercase;cursor:pointer;border:2px solid;transition:all .15s ease;user-select:none;border-radius:0;outline:none}
+.btn-retro:active{transform:scale(.96)}
+
+.option-btn{width:100%;padding:16px 20px;text-align:left;font-family:'Courier New',monospace;font-size:14px;border:2px solid #2a3a5c;background:rgba(10,20,40,.6);color:#c8d8f0;cursor:pointer;transition:all .15s ease;position:relative;display:flex;align-items:center;gap:12px;border-radius:0;outline:none}
+.option-btn:hover:not(:disabled){border-color:#E8A227;background:rgba(232,162,39,.08);color:#fff}
+.option-btn:disabled{cursor:default}
+
+.cat-card{padding:16px;border:2px solid #1e2d4a;background:rgba(10,20,40,.5);cursor:pointer;transition:all .2s ease;position:relative;overflow:hidden}
+.cat-card:hover{border-color:#3a5a8c}
+.cat-card.active{border-color:#E8A227;background:rgba(232,162,39,.08)}
+.cat-card.active::after{content:'✓';position:absolute;top:8px;right:10px;color:#E8A227;font-size:18px;font-weight:bold}
+
+.progress-fill{height:100%;background:linear-gradient(90deg,#E8A227,#FFD700);transition:width .4s ease;position:relative}
+.progress-fill::after{content:'';position:absolute;right:0;top:0;bottom:0;width:20px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.3))}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useCallback, useRef } = React;
+
+const CATEGORIES = [
+  { id: "histoire", label: "Histoire & Nos métiers", icon: "🏗️", desc: "70+ ans de BTP à Maurice" },
+  { id: "valeurs", label: "Valeurs & Culture", icon: "💎", desc: "TER : Transparence, Excellence, Rentabilité" },
+  { id: "certifications", label: "Certifications & Labels", icon: "🏅", desc: "Made in Moris & plus" },
+  { id: "rse", label: "RSE & Environnement", icon: "🌿", desc: "Bâtisseurs responsables" },
+  { id: "colas", label: "Le Groupe Colas", icon: "🌍", desc: "Leader mondial de la route" },
+  { id: "securite", label: "Sécurité sur chantier", icon: "⛑️", desc: "Notre priorité #1" },
+];
+
+const DIFFICULTIES = [
+  { id: "facile", label: "FACILE", color: "#4ADE80", desc: "Pour bien démarrer" },
+  { id: "moyen", label: "MOYEN", color: "#FBBF24", desc: "Un bon challenge" },
+  { id: "difficile", label: "DIFFICILE", color: "#F87171", desc: "Mode expert" },
+];
+
+const QUESTION_COUNTS = [5, 10, 15, 20];
+
+const ALL_QUESTIONS = {
+  histoire: {
+    facile: [
+      { q: "En quelle année l'histoire de Transinvest remonte-t-elle ?", a: "1949", o: ["1929", "1949", "1986", "2001"] },
+      { q: "De quel groupe international Transinvest est-elle une filiale ?", a: "Colas", o: ["Vinci", "Bouygues", "Colas", "Eiffage"] },
+      { q: "Dans quel pays Transinvest Construction est-elle basée ?", a: "Maurice", o: ["Madagascar", "La Réunion", "Maurice", "Seychelles"] },
+      { q: "Où se situe le siège de Transinvest à Maurice ?", a: "Coromandel", o: ["Port-Louis", "Coromandel", "Curepipe", "Quatre Bornes"] },
+      { q: "Quel est le slogan créole de Transinvest ?", a: "Lamé dan lamé, anou batir dimé", o: ["Nou enn sel lepep", "Lamé dan lamé, anou batir dimé", "Travay pou dimé", "Ansam nou kapav"] },
+      { q: "En dehors de Maurice, Transinvest opère également sur quelle île ?", a: "Rodrigues", o: ["Agaléga", "Rodrigues", "La Réunion", "Madagascar"] },
+      { q: "Quel type d'infrastructure Transinvest construit-elle principalement ?", a: "Routes et infrastructures de transport", o: ["Gratte-ciels", "Routes et infrastructures de transport", "Barrages", "Centrales électriques"] },
+      { q: "Combien de collaborateurs Transinvest emploie-t-elle environ ?", a: "Plus de 1000", o: ["Environ 200", "Environ 500", "Plus de 1000", "Plus de 5000"] },
+      { q: "Transinvest est un acteur majeur de quel secteur ?", a: "Le BTP", o: ["L'agroalimentaire", "Le textile", "Le BTP", "Le tourisme"] },
+      { q: "Quel est le chiffre d'affaires approximatif de Transinvest ?", a: "3,4 milliards MUR", o: ["500 millions MUR", "1,2 milliard MUR", "3,4 milliards MUR", "10 milliards MUR"] },
+    ],
+    moyen: [
+      { q: "En quelle année Colas s'est-elle implantée à Maurice ?", a: "Dans les années 1980", o: ["Dans les années 1960", "Dans les années 1970", "Dans les années 1980", "Dans les années 1990"] },
+      { q: "Quelle est l'abréviation utilisée pour Transinvest Construction Ltd ?", a: "TCL", o: ["TIC", "TCL", "TRC", "TCV"] },
+      { q: "Quel pourcentage de salariés de Transinvest sont Mauriciens ?", a: "98%", o: ["75%", "85%", "92%", "98%"] },
+      { q: "Quel type de travaux n'est PAS une activité de Transinvest ?", a: "Construction navale", o: ["Génie civil", "Maintenance routière", "Construction navale", "Morcellements"] },
+      { q: "Qui est le CEO de Transinvest Construction ?", a: "Bertrand Hanauer", o: ["Jean-Philippe Wittmer", "Bertrand Hanauer", "David Woonsekl", "Pierre Duval"] },
+      { q: "Transinvest réalise des infrastructures pour quels types de terminaux ?", a: "Portuaires et aéroportuaires", o: ["Ferroviaires", "Portuaires et aéroportuaires", "Fluviaux", "Spatiaux"] },
+      { q: "Combien d'engins composent le parc matériel de Transinvest ?", a: "200 engins", o: ["50 engins", "100 engins", "200 engins", "500 engins"] },
+      { q: "Parmi ces innovations, laquelle est proposée par Transinvest ?", a: "Le béton extrudé", o: ["L'impression 3D de bâtiments", "Le béton extrudé", "Les drones de chantier", "La robotique autonome"] },
+      { q: "Quel service Transinvest propose-t-elle aux particuliers ?", a: "Services aux particuliers (construction)", o: ["Conseil financier", "Services aux particuliers (construction)", "Vente d'immobilier", "Location de véhicules"] },
+      { q: "Transinvest a développé un centre innovant pour quoi ?", a: "La gestion du trafic (Traffic Management Center)", o: ["L'énergie solaire", "La gestion du trafic (Traffic Management Center)", "Le recyclage", "La formation VR"] },
+    ],
+    difficile: [
+      { q: "En quelle année la Société routière Colas a-t-elle été créée en France ?", a: "1929", o: ["1919", "1929", "1939", "1949"] },
+      { q: "Quelles deux entités ont fondé Colas à l'origine ?", a: "Shell et la SGE", o: ["Total et Bouygues", "Shell et la SGE", "BP et Vinci", "EDF et Eiffage"] },
+      { q: "Quelle était la spécialité originale de Colas ?", a: "Fabrication d'émulsion de bitume", o: ["Construction de ponts", "Fabrication d'émulsion de bitume", "Terrassement minier", "Production de ciment"] },
+      { q: "À partir de quelle décennie Colas s'est-elle développée à l'international ?", a: "Les années 1950", o: ["Les années 1940", "Les années 1950", "Les années 1960", "Les années 1970"] },
+      { q: "Avant Maurice, dans quel territoire de l'océan Indien Colas s'est-elle installée ?", a: "Madagascar puis La Réunion", o: ["Les Comores", "Madagascar puis La Réunion", "Les Seychelles", "Mayotte"] },
+      { q: "Quel est l'indice de sécurité de Transinvest ?", a: "0,09", o: ["0,25", "0,15", "0,09", "0,50"] },
+      { q: "Combien de clients Transinvest sert-elle approximativement ?", a: "Plus de 200", o: ["Plus de 50", "Plus de 100", "Plus de 200", "Plus de 500"] },
+      { q: "Quelle technique de construction innovante Transinvest utilise-t-elle pour les bâtiments ?", a: "Le béton banché", o: ["Le béton précontraint", "Le béton banché", "Le béton ciré", "Le béton cellulaire"] },
+    ],
+  },
+  valeurs: {
+    facile: [
+      { q: "Que signifie l'acronyme TER chez Transinvest ?", a: "Transparence, Excellence, Rentabilité", o: ["Travail, Effort, Résultat", "Transparence, Excellence, Rentabilité", "Technologie, Environnement, Responsabilité", "Terrain, Équipement, Route"] },
+      { q: "Quelle est la devise créole de Transinvest ?", a: "Lamé dan lamé, anou batir dimé", o: ["Travay ansam pou dimé", "Lamé dan lamé, anou batir dimé", "Nou batir lavenir", "Ansam pli for"] },
+      { q: "Comment Transinvest considère-t-elle ses clients ?", a: "Comme des partenaires", o: ["Comme des fournisseurs", "Comme des partenaires", "Comme des investisseurs", "Comme des actionnaires"] },
+      { q: "Quelle valeur est essentielle dans la relation avec les clients ?", a: "La transparence", o: ["Le profit", "La rapidité", "La transparence", "La compétition"] },
+      { q: "Comment Transinvest se définit-elle ?", a: "Bâtisseurs responsables", o: ["Leaders du marché", "Bâtisseurs responsables", "Pionniers du béton", "Experts routiers"] },
+      { q: "Quel pourcentage de la main-d'œuvre est mauricienne ?", a: "98%", o: ["80%", "90%", "95%", "98%"] },
+    ],
+    moyen: [
+      { q: "Quelle approche Transinvest adopte-t-elle pour le développement ?", a: "Développement résolument durable", o: ["Croissance rapide", "Développement résolument durable", "Expansion internationale", "Diversification totale"] },
+      { q: "Quel type d'économie Transinvest promeut-elle ?", a: "Économie circulaire de proximité", o: ["Économie de marché libre", "Économie circulaire de proximité", "Économie numérique", "Économie d'échelle"] },
+      { q: "Quelle stratégie Transinvest poursuit-elle concernant les talents ?", a: "Valorisation des talents et partenaires locaux", o: ["Recrutement international", "Valorisation des talents et partenaires locaux", "Sous-traitance étrangère", "Automatisation des postes"] },
+      { q: "Quel est le domaine QHSE chez Transinvest ?", a: "Qualité, Hygiène, Sécurité et Environnement", o: ["Quantité, Hauteur, Structure, Énergie", "Qualité, Hygiène, Sécurité et Environnement", "Quota, Horaire, Service, Efficacité", "Qualité, Humidité, Sol, Eau"] },
+      { q: "L'innovation chez Transinvest est inspirée par quel esprit ?", a: "L'esprit pionnier du groupe Colas", o: ["La culture startup", "L'esprit pionnier du groupe Colas", "Les normes ISO", "La compétition locale"] },
+      { q: "Quel engagement Transinvest prend-elle envers ses collaborateurs ?", a: "L'épanouissement de ses collaborateurs", o: ["Des salaires élevés", "L'épanouissement de ses collaborateurs", "Des voyages d'affaires", "Des voitures de fonction"] },
+    ],
+    difficile: [
+      { q: "Quel pilier de la culture d'entreprise différencie Transinvest dans le BTP mauricien ?", a: "Ne pas faire appel à la main-d'œuvre étrangère", o: ["Être coté en bourse", "Ne pas faire appel à la main-d'œuvre étrangère", "Avoir le plus gros chiffre d'affaires", "Utiliser uniquement du matériel importé"] },
+      { q: "Comment la formation est-elle intégrée aux valeurs de Transinvest ?", a: "C'est un pilier de la responsabilité de l'entreprise", o: ["Elle est optionnelle", "C'est un pilier de la responsabilité de l'entreprise", "Elle concerne uniquement le management", "Elle est sous-traitée entièrement"] },
+      { q: "Quel lien existe entre les valeurs TER et la stratégie environnementale ?", a: "Le TER inclut la préservation des territoires", o: ["Aucun lien direct", "Le TER inclut la préservation des territoires", "Seule l'Excellence concerne l'environnement", "La Rentabilité prime sur l'environnement"] },
+      { q: "Comment Transinvest décrit-elle sa vision à long terme ?", a: "Servir ses clients de façon toujours plus efficace", o: ["Devenir n°1 mondial", "Servir ses clients de façon toujours plus efficace", "S'étendre dans toute l'Afrique", "Atteindre 10 000 employés"] },
+    ],
+  },
+  certifications: {
+    facile: [
+      { q: "Quel label Transinvest a-t-elle obtenu en 2021 ?", a: "Made in Moris", o: ["ISO 9001", "Made in Moris", "Fair Trade", "Green Building"] },
+      { q: "Transinvest est la première entreprise de construction à recevoir quel label ?", a: "Made in Moris", o: ["Top Employer", "Made in Moris", "B Corp", "Great Place to Work"] },
+      { q: "Que certifie le label Made in Moris pour Transinvest ?", a: "L'engagement envers l'emploi et les produits locaux", o: ["La qualité internationale", "L'engagement envers l'emploi et les produits locaux", "Le respect des normes européennes", "L'exportation de services"] },
+      { q: "Pourquoi Transinvest mérite-t-elle le label Made in Moris ?", a: "98% de salariés mauriciens et achat local", o: ["Son chiffre d'affaires élevé", "98% de salariés mauriciens et achat local", "Ses projets à l'international", "Sa technologie importée"] },
+    ],
+    moyen: [
+      { q: "Le label Made in Moris récompense quelle stratégie de Transinvest ?", a: "Valorisation des talents et partenaires locaux à long terme", o: ["La croissance du chiffre d'affaires", "Valorisation des talents et partenaires locaux à long terme", "L'utilisation de matériaux importés de qualité", "Le recrutement d'expatriés qualifiés"] },
+      { q: "Quel aspect de la durabilité le label Made in Moris confirme-t-il ?", a: "Un développement résolument durable via l'économie locale", o: ["La réduction des émissions CO2", "Un développement résolument durable via l'économie locale", "L'utilisation d'énergie renouvelable", "Le zéro déchet sur chantier"] },
+      { q: "Combien d'entreprises de construction possèdent le label Made in Moris ?", a: "Transinvest est la seule", o: ["Cinq", "Trois", "Deux", "Transinvest est la seule"] },
+      { q: "Quel domaine fait l'objet d'une démarche QHSE chez Transinvest ?", a: "Qualité, Hygiène, Sécurité et Environnement", o: ["Marketing et ventes", "Qualité, Hygiène, Sécurité et Environnement", "Ressources humaines", "Finance et comptabilité"] },
+    ],
+    difficile: [
+      { q: "Quel particularité distingue Transinvest de TOUS les autres acteurs du BTP à Maurice concernant la labellisation ?", a: "Seule entreprise de construction labellisée Made in Moris ET sans main-d'œuvre étrangère", o: ["Plus grand nombre de certifications ISO", "Seule entreprise de construction labellisée Made in Moris ET sans main-d'œuvre étrangère", "Première à obtenir OHSAS 18001", "Seule certifiée BREEAM"] },
+      { q: "En quoi le label Made in Moris confirme-t-il un engagement différent de la simple qualité ?", a: "Il valide l'économie circulaire de proximité et le développement durable", o: ["Il garantit les meilleurs prix", "Il valide l'économie circulaire de proximité et le développement durable", "Il certifie le respect des normes françaises", "Il atteste de la rentabilité financière"] },
+      { q: "Quel est le lien entre le label Made in Moris et la stratégie RSE de Transinvest ?", a: "Le label est la conséquence directe d'une politique d'emploi local et d'achat responsable", o: ["Il n'y a aucun lien", "Le label est un objectif marketing", "Le label est la conséquence directe d'une politique d'emploi local et d'achat responsable", "Le label est imposé par Colas"] },
+    ],
+  },
+  rse: {
+    facile: [
+      { q: "Transinvest se définit comme quel type de bâtisseurs ?", a: "Bâtisseurs responsables", o: ["Bâtisseurs innovants", "Bâtisseurs responsables", "Bâtisseurs écologiques", "Bâtisseurs numériques"] },
+      { q: "Le respect de quoi fait partie des valeurs de Transinvest ?", a: "L'environnement", o: ["La hiérarchie", "L'environnement", "La concurrence", "La tradition"] },
+      { q: "Transinvest promeut quel type d'économie pour le développement durable ?", a: "L'économie circulaire de proximité", o: ["L'économie de marché", "L'économie circulaire de proximité", "L'économie digitale", "L'économie d'exportation"] },
+      { q: "Quel projet innovant Transinvest a-t-elle contribué à réaliser à La Preneuse ?", a: "Une nurserie corallienne", o: ["Un parc éolien", "Une nurserie corallienne", "Un centre de tri", "Une station d'épuration"] },
+      { q: "Le projet Triton concerne quel domaine environnemental ?", a: "La gestion des eaux pluviales et la biodiversité", o: ["L'énergie solaire", "La gestion des eaux pluviales et la biodiversité", "Le recyclage des déchets", "La reforestation"] },
+    ],
+    moyen: [
+      { q: "Avec quelle organisation Transinvest a-t-elle collaboré pour le projet corallien ?", a: "Rêve Bleu Corail", o: ["Reef Conservation", "Rêve Bleu Corail", "Blue Marine Foundation", "WWF"] },
+      { q: "Combien de types de coraux sont cultivés dans le projet de La Preneuse ?", a: "Cinq types", o: ["Trois types", "Cinq types", "Sept types", "Dix types"] },
+      { q: "Quelle est la tolérance thermique visée pour les coraux du projet ?", a: "Plus de 3 degrés Celsius", o: ["Plus de 1 degré", "Plus de 2 degrés", "Plus de 3 degrés Celsius", "Plus de 5 degrés"] },
+      { q: "Que vise le projet Triton en matière de prévention ?", a: "Prévenir les risques d'inondations", o: ["Prévenir la pollution de l'air", "Prévenir les risques d'inondations", "Prévenir l'érosion côtière", "Prévenir la déforestation"] },
+      { q: "Par quel mécanisme le projet Triton épure-t-il les eaux ?", a: "Captation et filtration avant percolation lente", o: ["Traitement chimique", "Captation et filtration avant percolation lente", "Osmose inverse", "Décantation rapide"] },
+    ],
+    difficile: [
+      { q: "Par quelle ligne de crédit le projet Triton a-t-il été financé ?", a: "SUNREF Maurice via MCB Group", o: ["AFD directement", "SUNREF Maurice via MCB Group", "Banque Mondiale via SBM", "BEI via ABC Banking"] },
+      { q: "Quel groupe a investi dans le projet Triton ?", a: "Le Groupe Beau Vallon", o: ["Le Groupe ENL", "Le Groupe Beau Vallon", "Le Groupe IBL", "Le Groupe Terra"] },
+      { q: "En quoi le projet Triton est-il pionnier ?", a: "C'est une première à Maurice et dans l'océan Indien", o: ["Il est le plus cher d'Afrique", "C'est une première à Maurice et dans l'océan Indien", "Il utilise de l'IA", "Il est entièrement solaire"] },
+      { q: "Quel est l'objectif final des eaux traitées par le projet Triton ?", a: "Regagner les zones humides et le lagon par percolation lente", o: ["Être rejetées en mer profonde", "Regagner les zones humides et le lagon par percolation lente", "Alimenter le réseau d'eau potable", "Irriguer les champs agricoles"] },
+    ],
+  },
+  colas: {
+    facile: [
+      { q: "Dans quel pays le groupe Colas a-t-il été fondé ?", a: "En France", o: ["Aux États-Unis", "En France", "Au Royaume-Uni", "En Allemagne"] },
+      { q: "En quelle année le groupe Colas a-t-il été créé ?", a: "1929", o: ["1919", "1929", "1945", "1960"] },
+      { q: "Colas est leader mondial dans quel domaine ?", a: "Les infrastructures de transport", o: ["L'immobilier résidentiel", "Les infrastructures de transport", "Les énergies renouvelables", "Les télécommunications"] },
+      { q: "Quel soutien Colas apporte-t-il à Transinvest ?", a: "Un soutien technique et financier", o: ["Uniquement financier", "Un soutien technique et financier", "Uniquement marketing", "Aucun soutien direct"] },
+      { q: "Depuis combien d'années environ le groupe Colas existe-t-il ?", a: "Près de 100 ans", o: ["Environ 50 ans", "Environ 70 ans", "Près de 100 ans", "Plus de 120 ans"] },
+    ],
+    moyen: [
+      { q: "Quels sont les deux fondateurs originels de Colas ?", a: "Shell et la SGE (Société Générale d'Entreprises)", o: ["Total et Bouygues", "Shell et la SGE (Société Générale d'Entreprises)", "BP et Vinci", "Elf et Eiffage"] },
+      { q: "Quelle était la spécialité originale de Colas à sa fondation ?", a: "La fabrication d'émulsion de bitume et les travaux routiers", o: ["La construction de ponts", "La fabrication d'émulsion de bitume et les travaux routiers", "L'extraction minière", "La production de ciment"] },
+      { q: "Vers quels continents Colas s'est-elle d'abord développée dans les années 50 ?", a: "L'Amérique du Nord et l'Afrique", o: ["L'Asie et l'Océanie", "L'Amérique du Nord et l'Afrique", "L'Amérique du Sud et l'Europe de l'Est", "Le Moyen-Orient et l'Asie"] },
+      { q: "Comment s'appelle la société originale complète ?", a: "Société routière Colas", o: ["Colas International SA", "Société routière Colas", "Compagnie Colas", "Colas BTP Group"] },
+      { q: "Quel esprit anime le groupe Colas depuis sa fondation ?", a: "L'esprit pionnier", o: ["L'esprit compétitif", "L'esprit pionnier", "L'esprit conservateur", "L'esprit financier"] },
+    ],
+    difficile: [
+      { q: "Dans quel ordre Colas s'est-elle installée dans l'océan Indien ?", a: "Madagascar, puis La Réunion, puis Maurice", o: ["La Réunion, puis Maurice, puis Madagascar", "Madagascar, puis La Réunion, puis Maurice", "Maurice, puis Madagascar, puis La Réunion", "Simultanément dans les trois territoires"] },
+      { q: "Quelle stratégie Colas a-t-elle suivie depuis les années 50 pour se distinguer ?", a: "Être à la pointe du développement dans la construction de routes", o: ["La diversification vers l'immobilier", "Être à la pointe du développement dans la construction de routes", "Le rachat de concurrents locaux", "L'investissement en bourse"] },
+      { q: "Quel est le nom complet de la SGE co-fondatrice de Colas ?", a: "Société Générale d'Entreprises", o: ["Société Générale d'Exploitation", "Société Générale d'Entreprises", "Société Générale d'Études", "Société Générale d'Énergie"] },
+    ],
+  },
+  securite: {
+    facile: [
+      { q: "Quelle est la première valeur mise en avant par Transinvest ?", a: "La sécurité", o: ["La rentabilité", "La sécurité", "L'innovation", "La croissance"] },
+      { q: "Que signifie EPI ?", a: "Équipement de Protection Individuelle", o: ["Équipement de Production Industrielle", "Équipement de Protection Individuelle", "Évaluation de Performance Interne", "Espace de Prévention Intégré"] },
+      { q: "Quel équipement est obligatoire sur un chantier Transinvest ?", a: "Le casque de sécurité", o: ["Les lunettes de soleil", "Le casque de sécurité", "La montre connectée", "Le téléphone portable"] },
+      { q: "Quel est l'objectif ultime en matière de sécurité sur un chantier ?", a: "Zéro accident", o: ["Zéro retard", "Zéro surcoût", "Zéro accident", "Zéro défaut"] },
+      { q: "Avant de commencer un travail sur chantier, que faut-il toujours faire ?", a: "Une évaluation des risques", o: ["Un plan financier", "Un appel téléphonique", "Une évaluation des risques", "Une pause café"] },
+    ],
+    moyen: [
+      { q: "Quel est l'indice de sécurité (taux de fréquence) de Transinvest ?", a: "0,09", o: ["0,50", "0,25", "0,09", "1,20"] },
+      { q: "Que comprend la démarche QHSE de Transinvest ?", a: "Qualité, Hygiène, Sécurité et Environnement", o: ["Quantité, Horaire, Service, Efficacité", "Qualité, Hygiène, Sécurité et Environnement", "Qualité, Humanité, Solidarité, Excellence", "Quota, Habileté, Surveillance, Expertise"] },
+      { q: "Pourquoi les gilets haute visibilité sont-ils obligatoires ?", a: "Pour être visible des engins et véhicules de chantier", o: ["Pour le look professionnel", "Pour être visible des engins et véhicules de chantier", "Pour se protéger du froid", "Pour identifier le poste occupé"] },
+      { q: "Que faire en cas d'accident sur un chantier Transinvest ?", a: "Protéger, alerter, secourir (PAS)", o: ["Continuer le travail", "Protéger, alerter, secourir (PAS)", "Appeler directement le CEO", "Prendre une photo"] },
+      { q: "La formation sécurité chez Transinvest est-elle ponctuelle ou continue ?", a: "Continue", o: ["Ponctuelle à l'embauche", "Continue", "Annuelle uniquement", "Optionnelle"] },
+    ],
+    difficile: [
+      { q: "Un indice de fréquence de 0,09 signifie quoi concrètement ?", a: "Un taux d'accident extrêmement bas, quasi nul", o: ["Un accident par mois", "Un taux moyen pour le secteur", "Un taux d'accident extrêmement bas, quasi nul", "Un score non significatif"] },
+      { q: "Dans l'approche QHSE, quel lien unit sécurité et environnement ?", a: "Ils font partie d'une même démarche intégrée de responsabilité", o: ["Ils sont gérés par des départements séparés", "Ils font partie d'une même démarche intégrée de responsabilité", "L'environnement est secondaire", "Seule la sécurité est réglementée"] },
+      { q: "Pourquoi Transinvest investit-elle massivement dans la formation sécurité ?", a: "C'est un pilier fondamental de ses valeurs d'entreprise responsable", o: ["C'est uniquement une obligation légale", "Pour réduire les primes d'assurance", "C'est un pilier fondamental de ses valeurs d'entreprise responsable", "Pour impressionner les clients"] },
+      { q: "Comment la sécurité s'intègre-t-elle dans la culture TER de Transinvest ?", a: "Elle est le socle sur lequel reposent Transparence, Excellence et Rentabilité", o: ["Elle est séparée des valeurs TER", "Elle est le socle sur lequel reposent Transparence, Excellence et Rentabilité", "Elle ne concerne que les chantiers", "Elle est gérée uniquement par Colas"] },
+    ],
+  },
+};
+
+function shuffleArray(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function generateQuestions(categories, difficulty, count) {
+  let pool = [];
+  categories.forEach((cat) => {
+    const qs = ALL_QUESTIONS[cat]?.[difficulty] || [];
+    pool.push(...qs.map((q) => ({ ...q, category: cat })));
+  });
+  pool = shuffleArray(pool);
+  return pool.slice(0, Math.min(count, pool.length)).map((q) => ({
+    ...q,
+    o: shuffleArray(q.o),
+  }));
+}
+
+const SCREENS = { MENU: 0, PLAY: 1, RESULT: 2 };
+
+function App() {
+  const [screen, setScreen] = useState(SCREENS.MENU);
+  const [selectedCats, setSelectedCats] = useState([]);
+  const [difficulty, setDifficulty] = useState("moyen");
+  const [questionCount, setQuestionCount] = useState(10);
+  const [questions, setQuestions] = useState([]);
+  const [currentQ, setCurrentQ] = useState(0);
+  const [score, setScore] = useState(0);
+  const [selected, setSelected] = useState(null);
+  const [showAnswer, setShowAnswer] = useState(false);
+  const [animating, setAnimating] = useState(false);
+  const [slideIn, setSlideIn] = useState(true);
+  const [streak, setStreak] = useState(0);
+  const [maxStreak, setMaxStreak] = useState(0);
+  const [startTime, setStartTime] = useState(null);
+  const [endTime, setEndTime] = useState(null);
+  const [particles, setParticles] = useState([]);
+
+  const toggleCat = (id) => {
+    setSelectedCats((prev) =>
+      prev.includes(id) ? prev.filter((c) => c !== id) : [...prev, id]
+    );
+  };
+
+  const startQuiz = () => {
+    const qs = generateQuestions(selectedCats, difficulty, questionCount);
+    setQuestions(qs);
+    setCurrentQ(0);
+    setScore(0);
+    setSelected(null);
+    setShowAnswer(false);
+    setStreak(0);
+    setMaxStreak(0);
+    setStartTime(Date.now());
+    setEndTime(null);
+    setScreen(SCREENS.PLAY);
+    setSlideIn(true);
+  };
+
+  const spawnParticles = useCallback(() => {
+    const newP = Array.from({ length: 12 }, (_, i) => ({
+      id: Date.now() + i,
+      x: Math.random() * 100,
+      y: Math.random() * 100,
+      size: Math.random() * 8 + 4,
+      color: ["#E8A227", "#FFD700", "#FFA500", "#00B4D8"][Math.floor(Math.random() * 4)],
+      dur: Math.random() * 0.6 + 0.4,
+    }));
+    setParticles(newP);
+    setTimeout(() => setParticles([]), 1000);
+  }, []);
+
+  const handleAnswer = (option) => {
+    if (showAnswer || animating) return;
+    setSelected(option);
+    setShowAnswer(true);
+    const correct = option === questions[currentQ].a;
+    if (correct) {
+      setScore((s) => s + 1);
+      const ns = streak + 1;
+      setStreak(ns);
+      if (ns > maxStreak) setMaxStreak(ns);
+      spawnParticles();
+    } else {
+      setStreak(0);
+    }
+  };
+
+  const nextQuestion = () => {
+    if (animating) return;
+    setAnimating(true);
+    setSlideIn(false);
+    setTimeout(() => {
+      if (currentQ + 1 >= questions.length) {
+        setEndTime(Date.now());
+        setScreen(SCREENS.RESULT);
+      } else {
+        setCurrentQ((q) => q + 1);
+        setSelected(null);
+        setShowAnswer(false);
+        setSlideIn(true);
+      }
+      setAnimating(false);
+    }, 300);
+  };
+
+  const restart = () => {
+    setScreen(SCREENS.MENU);
+    setSelectedCats([]);
+    setDifficulty("moyen");
+    setQuestionCount(10);
+  };
+
+  const elapsed = endTime && startTime ? Math.round((endTime - startTime) / 1000) : 0;
+  const mins = Math.floor(elapsed / 60);
+  const secs = elapsed % 60;
+  const percentage = questions.length > 0 ? Math.round((score / questions.length) * 100) : 0;
+
+  const getGrade = () => {
+    if (percentage >= 90) return { emoji: "🏆", text: "EXCEPTIONNEL !", sub: "Tu es un vrai Transinvestien !" };
+    if (percentage >= 70) return { emoji: "⭐", text: "TRÈS BIEN !", sub: "Tu connais bien l'entreprise." };
+    if (percentage >= 50) return { emoji: "👷", text: "PAS MAL !", sub: "Continue à apprendre." };
+    return { emoji: "📚", text: "À RÉVISER", sub: "N'hésite pas à recommencer !" };
+  };
+
+  return (
+    <div
+      className="scanlines"
+      style={{
+        position: "relative",
+        minHeight: "100vh",
+        background: "linear-gradient(160deg, #0a1628 0%, #0d1f3c 40%, #0a1628 100%)",
+        color: "#c8d8f0",
+        fontFamily: "'Courier New', monospace",
+        overflow: "hidden",
+      }}
+    >
+      {/* Background grid */}
+      <div style={{
+        position: "fixed", top: 0, left: 0, right: 0, bottom: 0,
+        backgroundImage: "linear-gradient(rgba(0,180,216,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(0,180,216,.03) 1px,transparent 1px)",
+        backgroundSize: "40px 40px", pointerEvents: "none",
+      }} />
+
+      {/* Particles */}
+      {particles.map((p) => (
+        <div key={p.id} style={{
+          position: "fixed", left: p.x + "%", top: p.y + "%",
+          width: p.size, height: p.size, borderRadius: "50%",
+          background: p.color, animation: "floatUp " + p.dur + "s ease-out forwards",
+          pointerEvents: "none", zIndex: 50,
+        }} />
+      ))}
+
+      <div style={{ position: "relative", zIndex: 2, maxWidth: 700, margin: "0 auto", padding: "24px 16px" }}>
+
+        {/* ===== MENU ===== */}
+        {screen === SCREENS.MENU && (
+          <div style={{ animation: "popIn .5s ease" }}>
+            <div style={{ textAlign: "center", marginBottom: 40, paddingTop: 20 }}>
+              <div style={{ fontSize: 11, letterSpacing: 6, color: "#E8A227", marginBottom: 12, textTransform: "uppercase", fontWeight: "bold" }}>
+                ▸ TRANSINVEST CONSTRUCTION LTD ◂
+              </div>
+              <h1 style={{
+                fontSize: "clamp(32px,6vw,52px)", fontWeight: 900, margin: 0,
+                color: "#fff", lineHeight: 1.1, letterSpacing: -1,
+                textShadow: "0 0 40px rgba(232,162,39,.3),0 0 80px rgba(232,162,39,.1)",
+              }}>
+                ONBOARDING<br /><span style={{ color: "#E8A227" }}>QUIZ</span>
+              </h1>
+              <div style={{ width: 60, height: 3, background: "linear-gradient(90deg,transparent,#E8A227,transparent)", margin: "16px auto" }} />
+              <p style={{ color: "#6889b4", fontSize: 13, letterSpacing: 1, margin: 0 }}>
+                TESTE TES CONNAISSANCES • APPRENDS EN JOUANT
+              </p>
+            </div>
+
+            <div style={{ marginBottom: 32 }}>
+              <div style={{ fontSize: 11, letterSpacing: 4, color: "#E8A227", marginBottom: 14, textTransform: "uppercase" }}>▸ CHOISIS TES CATÉGORIES</div>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(200px,1fr))", gap: 10 }}>
+                {CATEGORIES.map((cat) => (
+                  <div key={cat.id} className={"cat-card" + (selectedCats.includes(cat.id) ? " active" : "")} onClick={() => toggleCat(cat.id)}>
+                    <div style={{ fontSize: 22, marginBottom: 6 }}>{cat.icon}</div>
+                    <div style={{ fontSize: 13, fontWeight: "bold", color: selectedCats.includes(cat.id) ? "#E8A227" : "#8aa4c8" }}>{cat.label}</div>
+                    <div style={{ fontSize: 10, color: "#4a6a8c", marginTop: 4 }}>{cat.desc}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div style={{ marginBottom: 28 }}>
+              <div style={{ fontSize: 11, letterSpacing: 4, color: "#E8A227", marginBottom: 14, textTransform: "uppercase" }}>▸ NIVEAU DE DIFFICULTÉ</div>
+              <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+                {DIFFICULTIES.map((d) => (
+                  <button key={d.id} onClick={() => setDifficulty(d.id)} style={{
+                    flex: 1, minWidth: 120, padding: "14px 16px",
+                    background: difficulty === d.id ? d.color + "18" : "rgba(10,20,40,.5)",
+                    border: "2px solid " + (difficulty === d.id ? d.color : "#1e2d4a"),
+                    color: difficulty === d.id ? d.color : "#6889b4",
+                    fontFamily: "'Courier New',monospace", fontWeight: "bold",
+                    fontSize: 13, letterSpacing: 2, cursor: "pointer", transition: "all .2s ease",
+                  }}>
+                    {d.label}
+                    <div style={{ fontSize: 9, marginTop: 4, opacity: .7, letterSpacing: 1 }}>{d.desc}</div>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div style={{ marginBottom: 36 }}>
+              <div style={{ fontSize: 11, letterSpacing: 4, color: "#E8A227", marginBottom: 14, textTransform: "uppercase" }}>▸ NOMBRE DE QUESTIONS</div>
+              <div style={{ display: "flex", gap: 10 }}>
+                {QUESTION_COUNTS.map((n) => (
+                  <button key={n} onClick={() => setQuestionCount(n)} style={{
+                    flex: 1, padding: "14px 0",
+                    background: questionCount === n ? "rgba(232,162,39,.15)" : "rgba(10,20,40,.5)",
+                    border: "2px solid " + (questionCount === n ? "#E8A227" : "#1e2d4a"),
+                    color: questionCount === n ? "#E8A227" : "#6889b4",
+                    fontFamily: "'Courier New',monospace", fontWeight: "bold",
+                    fontSize: 18, cursor: "pointer", transition: "all .2s ease",
+                  }}>{n}</button>
+                ))}
+              </div>
+            </div>
+
+            <button className="btn-retro" disabled={selectedCats.length === 0} onClick={startQuiz} style={{
+              width: "100%",
+              background: selectedCats.length > 0 ? "linear-gradient(135deg,#E8A227,#d4911e)" : "#1e2d4a",
+              borderColor: selectedCats.length > 0 ? "#E8A227" : "#2a3a5c",
+              color: selectedCats.length > 0 ? "#0a1628" : "#4a6a8c",
+              fontSize: 16, padding: "18px 28px",
+              animation: selectedCats.length > 0 ? "pulse 2s infinite" : "none",
+            }}>
+              {selectedCats.length === 0 ? "⬆ SÉLECTIONNE AU MOINS UNE CATÉGORIE" : "▶ LANCER LE QUIZ"}
+            </button>
+          </div>
+        )}
+
+        {/* ===== PLAY ===== */}
+        {screen === SCREENS.PLAY && questions.length > 0 && (
+          <div>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12, fontSize: 11, letterSpacing: 2, color: "#6889b4" }}>
+              <span>SCORE: <span style={{ color: "#E8A227", fontWeight: "bold" }}>{score}</span>/{questions.length}</span>
+              {streak >= 2 && <span style={{ color: "#FFD700", fontWeight: "bold", animation: "popIn .3s ease" }}>🔥 SÉRIE x{streak}</span>}
+              <span>Q{currentQ + 1}/{questions.length}</span>
+            </div>
+
+            <div style={{ height: 4, background: "#1e2d4a", marginBottom: 28, overflow: "hidden" }}>
+              <div className="progress-fill" style={{ width: ((currentQ + (showAnswer ? 1 : 0)) / questions.length) * 100 + "%" }} />
+            </div>
+
+            <div style={{
+              animation: slideIn ? "slideInRight .35s ease" : "slideOutLeft .25s ease",
+              padding: "28px 24px", border: "2px solid #1e2d4a", background: "rgba(10,20,40,.7)", marginBottom: 20,
+            }}>
+              <div style={{
+                display: "inline-block", padding: "4px 10px", marginBottom: 16,
+                background: "rgba(232,162,39,.12)", border: "1px solid rgba(232,162,39,.3)",
+                fontSize: 10, letterSpacing: 2, color: "#E8A227", textTransform: "uppercase",
+              }}>
+                {CATEGORIES.find((c) => c.id === questions[currentQ].category)?.icon}{" "}
+                {CATEGORIES.find((c) => c.id === questions[currentQ].category)?.label}
+              </div>
+              <h2 style={{ fontSize: "clamp(16px,3.5vw,20px)", fontWeight: 700, color: "#e8eef6", lineHeight: 1.5, margin: 0, fontFamily: "'Courier New',monospace" }}>
+                {questions[currentQ].q}
+              </h2>
+            </div>
+
+            <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 24 }}>
+              {questions[currentQ].o.map((opt, i) => {
+                const isCorrect = opt === questions[currentQ].a;
+                const isSelected = opt === selected;
+                let bg = "rgba(10,20,40,.6)", border = "#2a3a5c", textColor = "#c8d8f0";
+                if (showAnswer) {
+                  if (isCorrect) { bg = "rgba(74,222,128,.12)"; border = "#4ADE80"; textColor = "#4ADE80"; }
+                  else if (isSelected) { bg = "rgba(248,113,113,.12)"; border = "#F87171"; textColor = "#F87171"; }
+                }
+                return (
+                  <button key={i} className="option-btn" disabled={showAnswer} onClick={() => handleAnswer(opt)}
+                    style={{ background: bg, borderColor: border, color: textColor }}>
+                    <span style={{
+                      display: "inline-flex", alignItems: "center", justifyContent: "center",
+                      width: 28, height: 28, borderRadius: "50%",
+                      border: "2px solid " + (showAnswer && isCorrect ? "#4ADE80" : showAnswer && isSelected ? "#F87171" : "#3a5a8c"),
+                      fontSize: 12, fontWeight: "bold", flexShrink: 0,
+                      background: showAnswer && isCorrect ? "rgba(74,222,128,.2)" : "transparent",
+                      color: showAnswer && isCorrect ? "#4ADE80" : showAnswer && isSelected ? "#F87171" : "#6889b4",
+                    }}>{String.fromCharCode(65 + i)}</span>
+                    <span style={{ lineHeight: 1.4 }}>{opt}</span>
+                    {showAnswer && isCorrect && <span style={{ marginLeft: "auto", fontSize: 18 }}>✓</span>}
+                    {showAnswer && isSelected && !isCorrect && <span style={{ marginLeft: "auto", fontSize: 18 }}>✗</span>}
+                  </button>
+                );
+              })}
+            </div>
+
+            {showAnswer && (
+              <div style={{ animation: "popIn .3s ease" }}>
+                <div style={{
+                  textAlign: "center", padding: 12,
+                  color: selected === questions[currentQ].a ? "#4ADE80" : "#F87171",
+                  fontSize: 14, fontWeight: "bold", letterSpacing: 2, marginBottom: 12,
+                }}>
+                  {selected === questions[currentQ].a ? "✓ BONNE RÉPONSE !" : "✗ MAUVAISE RÉPONSE"}
+                </div>
+                <button className="btn-retro" onClick={nextQuestion} style={{
+                  width: "100%", background: "linear-gradient(135deg,#E8A227,#d4911e)",
+                  borderColor: "#E8A227", color: "#0a1628", fontSize: 14,
+                }}>
+                  {currentQ + 1 >= questions.length ? "▶ VOIR MES RÉSULTATS" : "▶ QUESTION SUIVANTE"}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ===== RESULTS ===== */}
+        {screen === SCREENS.RESULT && (
+          <div style={{ animation: "popIn .5s ease", textAlign: "center", paddingTop: 20 }}>
+            <div style={{ fontSize: 11, letterSpacing: 6, color: "#E8A227", marginBottom: 20, textTransform: "uppercase" }}>▸ RÉSULTATS ◂</div>
+            <div style={{ fontSize: 64, marginBottom: 8, animation: "countUp .6s ease" }}>{getGrade().emoji}</div>
+            <h2 style={{ fontSize: 28, fontWeight: 900, color: "#fff", margin: "0 0 4px", letterSpacing: 2, textShadow: "0 0 30px rgba(232,162,39,.3)" }}>{getGrade().text}</h2>
+            <p style={{ color: "#6889b4", fontSize: 13, letterSpacing: 1, marginBottom: 32 }}>{getGrade().sub}</p>
+
+            <div style={{ display: "inline-block", padding: "24px 48px", border: "2px solid #E8A227", background: "rgba(232,162,39,.06)", marginBottom: 28 }}>
+              <div style={{ fontSize: 48, fontWeight: 900, color: "#E8A227", animation: "countUp .8s ease" }}>
+                {score}<span style={{ fontSize: 24, color: "#6889b4" }}>/{questions.length}</span>
+              </div>
+              <div style={{ fontSize: 14, color: "#8aa4c8", letterSpacing: 2, marginTop: 4 }}>{percentage}% DE RÉUSSITE</div>
+            </div>
+
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 12, marginBottom: 32 }}>
+              {[
+                { label: "TEMPS", value: mins + ":" + String(secs).padStart(2, "0"), icon: "⏱" },
+                { label: "SÉRIE MAX", value: "x" + maxStreak, icon: "🔥" },
+                { label: "DIFFICULTÉ", value: difficulty.toUpperCase(), icon: "📊" },
+              ].map((stat) => (
+                <div key={stat.label} style={{ padding: "16px 12px", border: "1px solid #1e2d4a", background: "rgba(10,20,40,.5)" }}>
+                  <div style={{ fontSize: 20, marginBottom: 6 }}>{stat.icon}</div>
+                  <div style={{ fontSize: 16, fontWeight: "bold", color: "#e8eef6" }}>{stat.value}</div>
+                  <div style={{ fontSize: 9, letterSpacing: 2, color: "#4a6a8c", marginTop: 4 }}>{stat.label}</div>
+                </div>
+              ))}
+            </div>
+
+            <div style={{ marginBottom: 32, padding: "0 8px" }}>
+              <div style={{ height: 8, background: "#1e2d4a", overflow: "hidden", borderRadius: 4 }}>
+                <div style={{
+                  height: "100%", borderRadius: 4,
+                  width: percentage + "%",
+                  background: percentage >= 70 ? "linear-gradient(90deg,#4ADE80,#22c55e)" : percentage >= 50 ? "linear-gradient(90deg,#FBBF24,#E8A227)" : "linear-gradient(90deg,#F87171,#ef4444)",
+                  animation: "barGrow 1s ease forwards",
+                  "--bar-w": percentage + "%",
+                }} />
+              </div>
+            </div>
+
+            <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+              <button className="btn-retro" onClick={() => {
+                const qs = generateQuestions(selectedCats, difficulty, questionCount);
+                setQuestions(qs); setCurrentQ(0); setScore(0); setSelected(null);
+                setShowAnswer(false); setStreak(0); setMaxStreak(0);
+                setStartTime(Date.now()); setEndTime(null);
+                setScreen(SCREENS.PLAY); setSlideIn(true);
+              }} style={{ flex: 1, background: "transparent", borderColor: "#E8A227", color: "#E8A227" }}>↻ REJOUER</button>
+              <button className="btn-retro" onClick={restart} style={{
+                flex: 1, background: "linear-gradient(135deg,#E8A227,#d4911e)", borderColor: "#E8A227", color: "#0a1628",
+              }}>◀ MENU</button>
+            </div>
+
+            <div style={{ marginTop: 40, fontSize: 10, letterSpacing: 3, color: "#2a3a5c", textTransform: "uppercase" }}>
+              TRANSINVEST CONSTRUCTION LTD • FILIALE DU GROUPE COLAS<br />LAMÉ DAN LAMÉ, ANOU BATIR DIMÉ
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>
